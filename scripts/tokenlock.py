@@ -20,8 +20,19 @@ STANDARD_RADII_MAP = {
     16: '2xl', 24: '3xl', 9999: 'full'
 }
 
-HEX_REGEX = re.compile(r'#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})\b')
+HEX_REGEX = re.compile(r'(?<![a-zA-Z0-9_-])#([A-Fa-f0-9]{8}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{3})\b')
 ARBITRARY_TAILWIND_REGEX = re.compile(r'\b([a-z0-9\-]+)-\[([^\]]+)\]')
+URL_FRAGMENT_ATTR_REGEX = re.compile(r'(?:href|id|xlink:href|aria-controls|for)=["\']#?[a-zA-Z0-9_-]+["\']')
+
+IGNORED_DIRS = {
+    'node_modules', '.git', 'dist', 'build', '.dart_tool',
+    '__pycache__', '.next', '.nuxt', '.svelte-kit', 'coverage'
+}
+
+SUPPORTED_EXTENSIONS = (
+    '.tsx', '.jsx', '.ts', '.js', '.vue', '.svelte',
+    '.astro', '.html', '.css', '.scss', '.sass', '.less', '.dart'
+)
 
 def find_nearest_token(val_px: int, token_map: dict):
     closest_key = min(token_map.keys(), key=lambda k: abs(k - val_px))
@@ -45,15 +56,20 @@ def scan_file(file_path: str):
             raw_val = match.group(2)
             
             suggestion = None
+            replacement = None
             if raw_val.endswith('px'):
                 try:
                     px_num = int(raw_val.replace('px', ''))
-                    if prefix.startswith('p') or prefix.startswith('m') or prefix.startswith('w') or prefix.startswith('h') or prefix.startswith('gap'):
+                    spacing_prefixes = ('p', 'm', 'w', 'h', 'gap', 'top', 'bottom', 'left', 'right', 'inset', 'space')
+                    if any(prefix.startswith(sp) for sp in spacing_prefixes):
                         tok, tok_px = find_nearest_token(px_num, STANDARD_SPACING_MAP)
                         suggestion = f"{prefix}-{tok} ({tok_px}px)"
+                        replacement = f"{prefix}-{tok}"
                     elif 'rounded' in prefix:
                         tok, tok_px = find_nearest_token(px_num, STANDARD_RADII_MAP)
-                        suggestion = f"rounded-{tok}"
+                        suffix = "" if tok == 'DEFAULT' else f"-{tok}"
+                        suggestion = f"rounded{suffix} ({tok_px}px)"
+                        replacement = f"rounded{suffix}"
                 except ValueError:
                     pass
 
@@ -63,27 +79,78 @@ def scan_file(file_path: str):
                 'type': 'arbitrary_bracket',
                 'offender': match.group(0),
                 'suggestion': suggestion or 'Use design system token',
+                'replacement': replacement,
             })
 
-        # Check for hardcoded hex codes
-        if not file_path.endswith('.css') or not (':root' in line or '--' in line):
-            for match in HEX_REGEX.finditer(line):
+        # Check for hardcoded hex codes (ignore CSS variables and URL fragment attributes like href="#...")
+        is_css_var = file_path.endswith(('.css', '.scss', '.less')) and (':root' in line or '--' in line)
+        if not is_css_var:
+            masked_line = URL_FRAGMENT_ATTR_REGEX.sub('', line)
+            for match in HEX_REGEX.finditer(masked_line):
                 hex_code = match.group(0)
                 violations.append({
                     'file': file_path,
                     'line': idx,
                     'type': 'hardcoded_hex',
                     'offender': hex_code,
-                    'suggestion': 'Use semantic theme color (e.g. text-foreground, bg-primary)',
+                    'suggestion': 'Use semantic theme color (e.g. text-foreground, bg-primary, var(--ink))',
+                    'replacement': None,
                 })
 
     return violations
+
+def autofix_file(file_path: str, violations: list):
+    fixable = [v for v in violations if v.get('replacement') and v.get('offender')]
+    if not fixable:
+        return 0
+
+    with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+        content = f.read()
+
+    fixed_count = 0
+    for v in fixable:
+        if v['offender'] in content:
+            content = content.replace(v['offender'], v['replacement'])
+            fixed_count += 1
+
+    with open(file_path, 'w', encoding='utf-8') as f:
+        f.write(content)
+
+    return fixed_count
+
+def install_git_hook(repo_dir: str = '.'):
+    hook_dir = os.path.join(repo_dir, '.git', 'hooks')
+    if not os.path.isdir(hook_dir):
+        print(f"Error: '.git/hooks' directory not found in '{repo_dir}'. Is this a git repository?")
+        return False
+
+    hook_path = os.path.join(hook_dir, 'pre-commit')
+    hook_script = """#!/bin/sh
+# TokenLock Pre-commit Hook: Enforce design system token compliance
+echo "🔒 TokenLock: Verifying design tokens..."
+python3 scripts/tokenlock.py --path .
+if [ $? -ne 0 ]; then
+  echo "\\n❌ TokenLock: Token drift detected. Fix arbitrary values or run with --fix."
+  exit 1
+fi
+"""
+    with open(hook_path, 'w', encoding='utf-8') as f:
+        f.write(hook_script)
+    os.chmod(hook_path, 0o755)
+    print(f"✅ TokenLock: Successfully installed git pre-commit hook to '{hook_path}'")
+    return True
 
 def main():
     parser = argparse.ArgumentParser(description="TokenLock - Design System Token Auditor")
     parser.add_argument('--path', default='.', help="File or directory to audit")
     parser.add_argument('--json', action='store_true', help="Output as JSON")
+    parser.add_argument('--fix', action='store_true', help="Automatically replace arbitrary bracket values with nearest standard tokens")
+    parser.add_argument('--install-hook', action='store_true', help="Install automated git pre-commit hook")
     args = parser.parse_args()
+
+    if args.install_hook:
+        success = install_git_hook(args.path)
+        sys.exit(0 if success else 1)
 
     target = args.path
     all_violations = []
@@ -92,12 +159,35 @@ def main():
         all_violations.extend(scan_file(target))
     else:
         for root, dirs, files in os.walk(target):
-            # Ignore node_modules, .git, dist, build
-            dirs[:] = [d for d in dirs if d not in {'node_modules', '.git', 'dist', 'build', '.dart_tool'}]
+            dirs[:] = [d for d in dirs if d not in IGNORED_DIRS]
             for f in files:
-                if f.endswith(('.tsx', '.jsx', '.vue', '.svelte', '.html', '.css', '.dart')):
+                if f.endswith(SUPPORTED_EXTENSIONS):
                     file_path = os.path.join(root, f)
                     all_violations.extend(scan_file(file_path))
+
+    if args.fix and all_violations:
+        by_file = {}
+        for v in all_violations:
+            by_file.setdefault(v['file'], []).append(v)
+        
+        total_fixed = 0
+        for fpath, viols in by_file.items():
+            fixed = autofix_file(fpath, viols)
+            if fixed > 0:
+                total_fixed += fixed
+                print(f"🔧 TokenLock: Automatically fixed {fixed} token violation(s) in {fpath}")
+
+        # Rescan after fixes
+        all_violations = []
+        if os.path.isfile(target):
+            all_violations.extend(scan_file(target))
+        else:
+            for root, dirs, files in os.walk(target):
+                dirs[:] = [d for d in dirs if d not in IGNORED_DIRS]
+                for f in files:
+                    if f.endswith(SUPPORTED_EXTENSIONS):
+                        file_path = os.path.join(root, f)
+                        all_violations.extend(scan_file(file_path))
 
     if args.json:
         print(json.dumps(all_violations, indent=2))

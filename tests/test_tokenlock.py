@@ -51,5 +51,39 @@ class TestTokenLock(unittest.TestCase):
         violations = scan_file(self.locked_file)
         self.assertEqual(len(violations), 0, f"Expected 0 violations for locked component, got {len(violations)}")
 
+    def test_ignores_html_fragment_and_id_hashes(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile('w', suffix='.tsx', delete=False) as f:
+            f.write('<a href="#nav" id="def" aria-controls="#tab-panel">Click</a>\n')
+            temp_path = f.name
+        try:
+            violations = scan_file(temp_path)
+            self.assertEqual(len(violations), 0, f"Expected 0 violations for anchor tags, got {len(violations)}")
+        finally:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+
+    def test_autofix_replaces_arbitrary_brackets(self):
+        import tempfile
+        from tokenlock import autofix_file
+        with tempfile.NamedTemporaryFile('w', suffix='.tsx', delete=False) as f:
+            f.write('<div className="p-[14px] rounded-[8px]" />\n')
+            temp_path = f.name
+        try:
+            violations = scan_file(temp_path)
+            self.assertEqual(len(violations), 2)
+            fixed_count = autofix_file(temp_path, violations)
+            self.assertEqual(fixed_count, 2)
+            # Re-read file
+            with open(temp_path, 'r') as f:
+                content = f.read()
+            self.assertIn('p-3.5', content)
+            self.assertIn('rounded-lg', content)
+            self.assertNotIn('p-[14px]', content)
+            self.assertNotIn('rounded-[8px]', content)
+        finally:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+
 if __name__ == '__main__':
     unittest.main()

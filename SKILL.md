@@ -56,9 +56,16 @@ Before creating a button, input, badge, or modal:
 
 ---
 
-## 🛠️ Verification Command
+## 🛠️ Verification & Auto-Healing Commands
 Before finishing your UI implementation, run:
 ```bash
+# 1. Audit for violations
 python3 scripts/tokenlock.py --path <modified-file-or-dir>
+
+# 2. Automatically heal and replace arbitrary brackets with nearest tokens
+python3 scripts/tokenlock.py --path <modified-file-or-dir> --fix
+
+# 3. Install git pre-commit hook into your repo
+python3 scripts/tokenlock.py --install-hook
 ```
-If TokenLock reports token violations, fix them immediately before presenting your final answer.
+If TokenLock reports token violations, resolve them or run `--fix` before submitting your PR or presenting your answer.
