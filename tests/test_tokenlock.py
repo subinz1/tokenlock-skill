@@ -1,0 +1,55 @@
+import unittest
+import os
+import sys
+
+# Add scripts directory to path
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
+from tokenlock import scan_file, find_nearest_token, STANDARD_SPACING_MAP, STANDARD_RADII_MAP
+
+class TestTokenLock(unittest.TestCase):
+    def setUp(self):
+        self.fixtures_dir = os.path.join(os.path.dirname(__file__), '..', 'fixtures')
+        self.sloppy_file = os.path.join(self.fixtures_dir, 'sloppy_component.tsx')
+        self.locked_file = os.path.join(self.fixtures_dir, 'locked_component.tsx')
+
+    def test_find_nearest_spacing_token(self):
+        # 14px should map to 3.5 (14px)
+        tok, px = find_nearest_token(14, STANDARD_SPACING_MAP)
+        self.assertEqual(tok, '3.5')
+        self.assertEqual(px, 14)
+
+        # 13px should map to 3 (12px) or 3.5 (14px)
+        tok, px = find_nearest_token(13, STANDARD_SPACING_MAP)
+        self.assertIn(tok, ['3', '3.5'])
+
+        # 7px is equidistant (1px) between 6px (1.5) and 8px (2)
+        tok, px = find_nearest_token(7, STANDARD_SPACING_MAP)
+        self.assertIn(tok, ['1.5', '2'])
+
+    def test_find_nearest_radii_token(self):
+        # 9px should map to lg (8px)
+        tok, px = find_nearest_token(9, STANDARD_RADII_MAP)
+        self.assertEqual(tok, 'lg')
+
+        # 5px should map to md (6px) or DEFAULT (4px)
+        tok, px = find_nearest_token(5, STANDARD_RADII_MAP)
+        self.assertIn(tok, ['md', 'DEFAULT'])
+
+    def test_scans_sloppy_component_finds_violations(self):
+        violations = scan_file(self.sloppy_file)
+        self.assertTrue(len(violations) >= 5, f"Expected at least 5 violations, got {len(violations)}")
+        
+        # Verify arbitrary bracket violations detected
+        bracket_violations = [v for v in violations if v['type'] == 'arbitrary_bracket']
+        self.assertTrue(len(bracket_violations) > 0)
+
+        # Verify hardcoded hex violations detected
+        hex_violations = [v for v in violations if v['type'] == 'hardcoded_hex']
+        self.assertTrue(len(hex_violations) > 0)
+
+    def test_scans_locked_component_zero_violations(self):
+        violations = scan_file(self.locked_file)
+        self.assertEqual(len(violations), 0, f"Expected 0 violations for locked component, got {len(violations)}")
+
+if __name__ == '__main__':
+    unittest.main()
