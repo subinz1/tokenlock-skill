@@ -1,0 +1,22 @@
+{
+  "name": "tokenlock-skill",
+  "version": "1.0.0",
+  "description": "TokenLock - The AI Design System & Token Drift Enforcer Agent Skill",
+  "main": "scripts/tokenlock.py",
+  "scripts": {
+    "test": "python3 -m unittest discover tests",
+    "audit": "python3 scripts/tokenlock.py"
+  },
+  "keywords": [
+    "agent-skill",
+    "design-tokens",
+    "design-system",
+    "anti-drift",
+    "tailwind",
+    "css-variables",
+    "claude-code",
+    "cursor"
+  ],
+  "author": "Subin George",
+  "license": "MIT"
+}
