@@ -23,3 +23,31 @@ When human designers craft design systems (Tailwind config, CSS variables, Figma
    - Suggests or auto-replaces arbitrary values with the closest mathematically matching token from your design system.
 4. **Component Reuse Gate**:
    - Enforces that existing design system primitives are imported rather than re-implemented.
+---
+
+## 🚀 Quick Install & Usage
+
+### 1. Claude Code
+Install into your project's local skills directory:
+```bash
+git clone https://github.com/subinz1/tokenlock-skill.git .claude/skills/tokenlock
+```
+
+### 2. Cursor / Codex CLI / Cline
+Copy `SKILL.md` into your project's `.cursor/rules/`, `.cursor/skills/`, or root directory.
+
+### 3. Standalone CLI Linter
+Audit any file or folder directly:
+```bash
+python3 scripts/tokenlock.py --path src/components/
+```
+Output as JSON in CI pipelines:
+```bash
+python3 scripts/tokenlock.py --path src/ --json
+```
+
+---
+
+## 📄 License
+MIT © [Subin George](https://github.com/subinz1)
+
