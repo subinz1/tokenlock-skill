@@ -140,19 +140,42 @@ fi
     print(f"✅ TokenLock: Successfully installed git pre-commit hook to '{hook_path}'")
     return True
 
-def main():
+def parse_args():
     parser = argparse.ArgumentParser(description="TokenLock - Design System Token Auditor")
-    parser.add_argument('--path', default='.', help="File or directory to audit")
+    parser.add_argument('target_path', nargs='?', default=None, help="File or directory to audit (default: current directory)")
+    parser.add_argument('--path', default=None, help="Alternative flag for path")
     parser.add_argument('--json', action='store_true', help="Output as JSON")
     parser.add_argument('--fix', action='store_true', help="Automatically replace arbitrary bracket values with nearest standard tokens")
+    parser.add_argument('--no-color', action='store_true', help="Disable colored output")
     parser.add_argument('--install-hook', action='store_true', help="Install automated git pre-commit hook")
-    args = parser.parse_args()
+    return parser.parse_args()
+
+class Style:
+    RESET = '\033[0m'
+    BOLD = '\033[1m'
+    DIM = '\033[2m'
+    RED = '\033[31m'
+    GREEN = '\033[32m'
+    YELLOW = '\033[33m'
+    BLUE = '\033[34m'
+    MAGENTA = '\033[35m'
+    CYAN = '\033[36m'
+    WHITE = '\033[37m'
+
+def color(text: str, *styles: str, enabled: bool = True) -> str:
+    if not enabled:
+        return text
+    return "".join(styles) + text + Style.RESET
+
+def main():
+    args = parse_args()
+    target = args.path or args.target_path or '.'
+    use_color = not args.no_color and sys.stdout.isatty() and 'NO_COLOR' not in os.environ
 
     if args.install_hook:
-        success = install_git_hook(args.path)
+        success = install_git_hook(target)
         sys.exit(0 if success else 1)
 
-    target = args.path
     all_violations = []
 
     if os.path.isfile(target):
@@ -165,7 +188,20 @@ def main():
                     file_path = os.path.join(root, f)
                     all_violations.extend(scan_file(file_path))
 
-    if args.fix and all_violations:
+    # Auto-fix flow
+    fixable = [v for v in all_violations if v.get('replacement')]
+    should_fix = args.fix
+
+    if not should_fix and fixable and sys.stdin.isatty() and not args.json and 'CI' not in os.environ:
+        prompt = color(f"\n💡 TokenLock: Found {len(fixable)} auto-fixable violation(s). Apply fixes now? [Y/n]: ", Style.BOLD, Style.CYAN, enabled=use_color)
+        try:
+            choice = input(prompt).strip().lower()
+            if choice in ('', 'y', 'yes'):
+                should_fix = True
+        except (EOFError, KeyboardInterrupt):
+            print()
+
+    if should_fix and all_violations:
         by_file = {}
         for v in all_violations:
             by_file.setdefault(v['file'], []).append(v)
@@ -175,7 +211,7 @@ def main():
             fixed = autofix_file(fpath, viols)
             if fixed > 0:
                 total_fixed += fixed
-                print(f"🔧 TokenLock: Automatically fixed {fixed} token violation(s) in {fpath}")
+                print(color(f"🔧 Fixed {fixed} token violation(s) in {fpath}", Style.GREEN, enabled=use_color))
 
         # Rescan after fixes
         all_violations = []
@@ -194,14 +230,20 @@ def main():
         sys.exit(1 if all_violations else 0)
 
     if not all_violations:
-        print("🔒 TokenLock: Zero token drift detected! Your code conforms strictly to design tokens.")
+        header = color("🔒 TokenLock: Zero token drift detected! All styles conform to tokens.", Style.BOLD, Style.GREEN, enabled=use_color)
+        print(f"\n{header}\n")
         sys.exit(0)
 
-    print(f"\n🚨 TokenLock: Found {len(all_violations)} design token drift violations:\n")
+    header = color(f"\n🚨 TokenLock: Found {len(all_violations)} design token drift violation(s):", Style.BOLD, Style.RED, enabled=use_color)
+    print(f"{header}\n")
+
     for v in all_violations:
-        print(f"  • {v['file']}:{v['line']}")
-        print(f"    Offender  : {v['offender']} ({v['type']})")
-        print(f"    Suggestion: {v['suggestion']}\n")
+        loc = color(f"{v['file']}:{v['line']}", Style.BOLD, Style.WHITE, enabled=use_color)
+        offender = color(v['offender'], Style.RED, Style.BOLD, enabled=use_color)
+        suggestion = color(v['suggestion'], Style.GREEN, enabled=use_color)
+        print(f"  • {loc}")
+        print(f"    Offender  : {offender} ({v['type']})")
+        print(f"    Suggestion: {suggestion}\n")
 
     sys.exit(1)
 

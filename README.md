@@ -18,28 +18,41 @@ Human designers invest weeks crafting cohesive design systems (Tailwind theme sc
 
 ---
 
-## 💻 Terminal Audit Preview
+## 💻 Quickstart & Terminal Audit
 
-Run TokenLock on any component, folder, or pull request diff:
+Run TokenLock on any component, folder, or pull request diff with zero configuration:
 
 ```bash
-$ python3 scripts/tokenlock.py --path src/components/
+# 1. Audit current directory
+$ tokenlock
 
-🚨 TokenLock: Found 3 design token drift violations:
+# 2. Audit a specific folder or file
+$ tokenlock src/components/
+
+# 3. Automatically fix arbitrary bracket values in-place!
+$ tokenlock --fix
+
+# 4. Install automated pre-commit hook in 1 second
+$ tokenlock --install-hook
+```
+
+```
+🚨 TokenLock: Found 3 design token drift violation(s):
 
   • src/components/UserCard.tsx:4
     Offender  : p-[14px] (arbitrary_bracket)
-    Suggestion: p-3.5 (14px) or p-4 (16px)
+    Suggestion: p-3.5 (14px)
 
   • src/components/UserCard.tsx:4
     Offender  : #0F172A (hardcoded_hex)
-    Suggestion: Use semantic theme color (e.g. text-foreground, bg-primary)
+    Suggestion: Use semantic theme color (e.g. text-foreground, bg-primary, var(--ink))
 
   • src/components/UserCard.tsx:7
     Offender  : rounded-[9px] (arbitrary_bracket)
     Suggestion: rounded-lg (8px)
 
-❌ Audit Failed: Resolve token drift before committing.
+💡 TokenLock: Found 2 auto-fixable violation(s). Apply fixes now? [Y/n]: y
+🔧 Fixed 2 token violation(s) in src/components/UserCard.tsx
 ```
 
 ---
