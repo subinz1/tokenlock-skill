@@ -99,5 +99,26 @@ class TestTokenLock(unittest.TestCase):
             self.assertFalse(install_git_hook(directory))
             self.assertEqual(hook.read_text(), original)
 
+    def test_autofix_changes_only_reported_occurrences(self):
+        import tempfile
+        from pathlib import Path
+        from tokenlock import autofix_file
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'component.tsx'
+            source.write_text('// Keep p-[14px] in this example\n<div className="p-[14px] p-[14px]" />\n')
+            violations = scan_file(str(source))
+            self.assertEqual(autofix_file(str(source), violations), 2)
+            self.assertEqual(source.read_text(), '// Keep p-[14px] in this example\n<div className="p-3.5 p-3.5" />\n')
+
+    def test_autofix_preserves_windows_line_endings(self):
+        import tempfile
+        from pathlib import Path
+        from tokenlock import autofix_file
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'component.tsx'
+            source.write_bytes(b'<div className="p-[14px]" />\r\n')
+            autofix_file(str(source), scan_file(str(source)))
+            self.assertEqual(source.read_bytes(), b'<div className="p-3.5" />\r\n')
+
 if __name__ == '__main__':
     unittest.main()

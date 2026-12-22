@@ -77,6 +77,7 @@ def scan_file(file_path: str):
             violations.append({
                 'file': file_path,
                 'line': idx,
+                'column': match.start() + 1,
                 'type': 'arbitrary_bracket',
                 'offender': match.group(0),
                 'suggestion': suggestion or 'Use design system token',
@@ -105,17 +106,22 @@ def autofix_file(file_path: str, violations: list):
     if not fixable:
         return 0
 
-    with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
-        content = f.read()
+    with open(file_path, 'r', encoding='utf-8', newline='') as f:
+        lines = f.readlines()
 
     fixed_count = 0
-    for v in fixable:
-        if v['offender'] in content:
-            content = content.replace(v['offender'], v['replacement'])
-            fixed_count += 1
+    for v in sorted(fixable, key=lambda item: (item['line'], item.get('column', 0)), reverse=True):
+        index = v['line'] - 1
+        if not 0 <= index < len(lines):
+            continue
+        start = v.get('column', 0) - 1
+        if start < 0 or lines[index][start:start + len(v['offender'])] != v['offender']:
+            continue
+        lines[index] = lines[index][:start] + v['replacement'] + lines[index][start + len(v['offender']):]
+        fixed_count += 1
 
-    with open(file_path, 'w', encoding='utf-8') as f:
-        f.write(content)
+    with open(file_path, 'w', encoding='utf-8', newline='') as f:
+        f.writelines(lines)
 
     return fixed_count
 
