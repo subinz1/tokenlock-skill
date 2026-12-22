@@ -5,7 +5,7 @@
 [![Dependencies: Zero](https://img.shields.io/badge/Dependencies-Zero-emerald.svg)](#zero-dependencies)
 [![Compatible: Claude Code | Cursor | Codex | Cline](https://img.shields.io/badge/Agents-Claude%20Code%20%7C%20Cursor%20%7C%20Codex%20%7C%20Cline-black.svg)](#-universal-agent-installation)
 
-**TokenLock** is an open-standard Agent Skill (`SKILL.md`) that prevents AI coding agents from corrupting production user interfaces with "vibecoded" arbitrary styles, fabricated hex codes, and component reinvention.
+**TokenLock** is an Agent Skill (`SKILL.md`) and static scanner that highlights arbitrary Tailwind values and hardcoded colors for review against a project's design system.
 
 ---
 
@@ -20,7 +20,7 @@ Human designers invest weeks crafting cohesive design systems (Tailwind theme sc
 
 ## 💻 Quickstart & Terminal Audit
 
-Run TokenLock on any component, folder, or pull request diff with zero configuration:
+Run TokenLock on a component or folder:
 
 ```bash
 # 1. Audit current directory
@@ -29,12 +29,15 @@ $ tokenlock
 # 2. Audit a specific folder or file
 $ tokenlock src/components/
 
-# 3. Automatically fix arbitrary bracket values in-place!
+# 3. Replace supported arbitrary values with the nearest built-in tokens
 $ tokenlock --fix
 
-# 4. Install automated pre-commit hook in 1 second
+# 4. Install a pre-commit hook if none exists
 $ tokenlock --install-hook
 ```
+
+The built-in scale may not match your project's tokens, and the nearest value can
+change the design. Review suggestions and diffs before accepting fixes.
 
 ```
 🚨 TokenLock: Found 3 design token drift violation(s):
@@ -81,11 +84,11 @@ Copy `SKILL.md` into your `.cursor/rules/` directory or add it to Cursor Project
 Clone into `.codex/skills/` or reference `SKILL.md` in your system prompt.
 
 ### 4. Git Pre-Commit Hook
-Prevent arbitrary styles from ever entering git:
+From the target repository, install the hook using the path to the skill:
 ```bash
-echo "python3 scripts/tokenlock.py --path src/" >> .git/hooks/pre-commit
-chmod +x .git/hooks/pre-commit
+python3 /path/to/tokenlock/scripts/tokenlock.py --install-hook
 ```
+An existing hook is left unchanged.
 
 ### 5. GitHub Actions CI
 ```yaml
@@ -96,14 +99,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/tokenlock.py --path src/ --strict
+      - uses: actions/checkout@v4
+        with:
+          repository: subinz1/tokenlock-skill
+          path: .tokenlock-skill
+      - run: python3 .tokenlock-skill/scripts/tokenlock.py --path src/
 ```
 
 ---
 
 ## ⚡ Zero Dependencies
 
-TokenLock is built with zero external npm or pip dependencies. It runs on any standard Python 3.8+ runtime in **under 5 milliseconds**, making it fast enough to run on every file save and pre-commit hook.
+TokenLock uses the Python standard library and requires no external npm or pip dependencies.
 
 ---
 

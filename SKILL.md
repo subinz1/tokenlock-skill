@@ -1,15 +1,11 @@
 ---
 name: tokenlock
-description: Enforce design system token compliance and eliminate arbitrary AI CSS/hex drift in UI code.
-version: 1.0.0
-author: Subin George
-tags:
-  - design-system
-  - tokens
-  - tailwind
-  - css
-  - frontend
-  - ui-ux
+description: Check frontend changes for design-token drift when working within an existing design system.
+license: MIT
+metadata:
+  author: Subin George
+  version: "1.0.0"
+  tags: design-system, tokens, tailwind, css, frontend, ui-ux
 ---
 
 # TokenLock: The AI Design System & Token Drift Enforcer
@@ -17,7 +13,9 @@ tags:
 ## 🎯 Purpose & Scope
 AI models frequently "vibe-code" interfaces by hallucinating arbitrary pixel sizes (`p-[13px]`, `m-[7px]`), approximate hex colors (`#3568F8` vs design `#3B82F6`), and re-implementing base components from scratch.
 
-TokenLock enforces an unbending discipline: **Zero arbitrary styles when design system tokens exist.**
+TokenLock helps identify styles that may drift from an existing design system.
+Treat findings as suggestions: the scanner uses a fixed token scale and does
+not know whether a project's design requires an exception.
 
 ---
 
@@ -42,8 +40,8 @@ Before emitting ANY style rule or class:
 ### 2. The Ban on Arbitrary Brackets
 - **FORBIDDEN**: Arbitrary Tailwind brackets for spacing, radii, or typography:
   - ❌ `p-[14px]`, `m-[7px]`, `w-[310px]`, `rounded-[9px]`
-- **MANDATORY**: Map to the nearest standard token scale:
-  - ✅ `p-3.5` (14px) or `p-4` (16px), `rounded-lg` (8px).
+- Prefer an equivalent project token when one exists. Nearest-token suggestions
+  may change the layout; verify the design before applying them.
 
 ### 3. The Hex Code Prohibition in Components
 - **FORBIDDEN**: Hardcoded hex strings inside component markup (`style={{ color: '#1E293B' }}` or `text-[#1E293B]`).
@@ -57,15 +55,11 @@ Before creating a button, input, badge, or modal:
 ---
 
 ## 🛠️ Verification & Auto-Healing Commands
-Before finishing your UI implementation, run:
+Run the auditor from this skill's directory against the changed project path:
 ```bash
 # 1. Audit for violations
-python3 scripts/tokenlock.py --path <modified-file-or-dir>
-
-# 2. Automatically heal and replace arbitrary brackets with nearest tokens
-python3 scripts/tokenlock.py --path <modified-file-or-dir> --fix
-
-# 3. Install git pre-commit hook into your repo
-python3 scripts/tokenlock.py --install-hook
+python3 /path/to/tokenlock/scripts/tokenlock.py --path <modified-file-or-dir>
 ```
-If TokenLock reports token violations, resolve them or run `--fix` before submitting your PR or presenting your answer.
+Review each finding against the project's tokens. Run `--fix` only when its
+design changes are authorized. Install a Git hook only when requested; the
+installer leaves an existing hook untouched.
