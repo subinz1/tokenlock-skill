@@ -187,6 +187,10 @@ def main():
         success = install_git_hook(target)
         sys.exit(0 if success else 1)
 
+    if not os.path.exists(target):
+        print(f"Error: path does not exist: {target}", file=sys.stderr)
+        sys.exit(2)
+
     all_violations = []
 
     if os.path.isfile(target):
@@ -241,7 +245,7 @@ def main():
         sys.exit(1 if all_violations else 0)
 
     if not all_violations:
-        header = color("🔒 TokenLock: Zero token drift detected! All styles conform to tokens.", Style.BOLD, Style.GREEN, enabled=use_color)
+        header = color("🔒 TokenLock: No matching token-drift patterns detected.", Style.BOLD, Style.GREEN, enabled=use_color)
         print(f"\n{header}\n")
         sys.exit(0)
 

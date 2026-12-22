@@ -120,5 +120,13 @@ class TestTokenLock(unittest.TestCase):
             autofix_file(str(source), scan_file(str(source)))
             self.assertEqual(source.read_bytes(), b'<div className="p-3.5" />\r\n')
 
+    def test_missing_target_does_not_pass(self):
+        import subprocess
+        script = os.path.abspath(__import__('tokenlock').__file__)
+        result = subprocess.run([sys.executable, script, '/missing-target-xyz'],
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('path does not exist', result.stderr)
+
 if __name__ == '__main__':
     unittest.main()
