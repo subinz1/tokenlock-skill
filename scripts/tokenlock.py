@@ -8,6 +8,7 @@ import re
 import sys
 import json
 import argparse
+import shlex
 
 STANDARD_SPACING_MAP = {
     0: '0', 1: 'px', 2: '0.5', 4: '1', 6: '1.5', 8: '2', 10: '2.5',
@@ -125,17 +126,21 @@ def install_git_hook(repo_dir: str = '.'):
         return False
 
     hook_path = os.path.join(hook_dir, 'pre-commit')
-    hook_script = """#!/bin/sh
+    hook_script = f"""#!/bin/sh
 # TokenLock Pre-commit Hook: Enforce design system token compliance
 echo "🔒 TokenLock: Verifying design tokens..."
-python3 scripts/tokenlock.py --path .
+python3 {shlex.quote(os.path.abspath(__file__))} --path .
 if [ $? -ne 0 ]; then
   echo "\\n❌ TokenLock: Token drift detected. Fix arbitrary values or run with --fix."
   exit 1
 fi
 """
-    with open(hook_path, 'w', encoding='utf-8') as f:
-        f.write(hook_script)
+    try:
+        with open(hook_path, 'x', encoding='utf-8') as f:
+            f.write(hook_script)
+    except FileExistsError:
+        print(f"Error: '{hook_path}' already exists; leaving it unchanged.")
+        return False
     os.chmod(hook_path, 0o755)
     print(f"✅ TokenLock: Successfully installed git pre-commit hook to '{hook_path}'")
     return True
