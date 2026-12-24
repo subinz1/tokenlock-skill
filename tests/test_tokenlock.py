@@ -85,6 +85,32 @@ class TestTokenLock(unittest.TestCase):
             if os.path.exists(temp_path):
                 os.remove(temp_path)
 
+    def test_autofix_preserves_directional_rounded_utilities(self):
+        import tempfile
+        from pathlib import Path
+        from tokenlock import autofix_file
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'component.tsx'
+            source.write_text('<div className="rounded-t-[8px] rounded-bl-[12px] hover:rounded-s-[6px] rounded-t-[4px]" />\n')
+            self.assertEqual(autofix_file(str(source), scan_file(str(source))), 4)
+            self.assertEqual(
+                source.read_text(),
+                '<div className="rounded-t-lg rounded-bl-xl hover:rounded-s-md rounded-t" />\n',
+            )
+
+    def test_autofix_leaves_unrecognized_utility_prefixes_unchanged(self):
+        import tempfile
+        from pathlib import Path
+        from tokenlock import autofix_file
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'component.tsx'
+            source.write_text('<div className="mask-[14px] prose-[14px] rounded-custom-[14px] m-[14px] max-w-[14px] hover:p-[14px]" />\n')
+            self.assertEqual(autofix_file(str(source), scan_file(str(source))), 3)
+            self.assertEqual(
+                source.read_text(),
+                '<div className="mask-[14px] prose-[14px] rounded-custom-[14px] m-3.5 max-w-3.5 hover:p-3.5" />\n',
+            )
+
     def test_hook_installation_preserves_existing_hook(self):
         import tempfile
         from pathlib import Path

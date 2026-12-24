@@ -37,7 +37,9 @@ $ tokenlock --install-hook
 ```
 
 The built-in scale may not match your project's tokens, and the nearest value can
-change the design. Review suggestions and diffs before accepting fixes.
+change the design. Automatic fixes are limited to recognized spacing and rounded
+utilities; other arbitrary values remain for review. Review suggestions and
+diffs before accepting fixes.
 
 ```
 🚨 TokenLock: Found 3 design token drift violation(s):

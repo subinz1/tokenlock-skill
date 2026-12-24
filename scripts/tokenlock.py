@@ -21,6 +21,20 @@ STANDARD_RADII_MAP = {
     16: '2xl', 24: '3xl', 9999: 'full'
 }
 
+SPACING_PREFIXES = {
+    'p', 'px', 'py', 'ps', 'pe', 'pt', 'pr', 'pb', 'pl',
+    'm', 'mx', 'my', 'ms', 'me', 'mt', 'mr', 'mb', 'ml',
+    'w', 'min-w', 'max-w', 'h', 'min-h', 'max-h',
+    'gap', 'gap-x', 'gap-y', 'top', 'bottom', 'left', 'right',
+    'inset', 'inset-x', 'inset-y', 'space-x', 'space-y',
+}
+
+ROUNDED_PREFIXES = {
+    'rounded', 'rounded-t', 'rounded-r', 'rounded-b', 'rounded-l',
+    'rounded-tl', 'rounded-tr', 'rounded-br', 'rounded-bl',
+    'rounded-s', 'rounded-e', 'rounded-ss', 'rounded-se', 'rounded-ee', 'rounded-es',
+}
+
 HEX_REGEX = re.compile(r'(?<![a-zA-Z0-9_-])#([A-Fa-f0-9]{8}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{3})\b')
 ARBITRARY_TAILWIND_REGEX = re.compile(r'\b([a-z0-9\-]+)-\[([^\]]+)\]')
 URL_FRAGMENT_ATTR_REGEX = re.compile(r'(?:href|id|xlink:href|aria-controls|for)=["\']#?[a-zA-Z0-9_-]+["\']')
@@ -61,16 +75,15 @@ def scan_file(file_path: str):
             if raw_val.endswith('px'):
                 try:
                     px_num = int(raw_val.replace('px', ''))
-                    spacing_prefixes = ('p', 'm', 'w', 'h', 'gap', 'top', 'bottom', 'left', 'right', 'inset', 'space')
-                    if any(prefix.startswith(sp) for sp in spacing_prefixes):
+                    if prefix in SPACING_PREFIXES:
                         tok, tok_px = find_nearest_token(px_num, STANDARD_SPACING_MAP)
                         suggestion = f"{prefix}-{tok} ({tok_px}px)"
                         replacement = f"{prefix}-{tok}"
-                    elif 'rounded' in prefix:
+                    elif prefix in ROUNDED_PREFIXES:
                         tok, tok_px = find_nearest_token(px_num, STANDARD_RADII_MAP)
                         suffix = "" if tok == 'DEFAULT' else f"-{tok}"
-                        suggestion = f"rounded{suffix} ({tok_px}px)"
-                        replacement = f"rounded{suffix}"
+                        suggestion = f"{prefix}{suffix} ({tok_px}px)"
+                        replacement = f"{prefix}{suffix}"
                 except ValueError:
                     pass
 
