@@ -146,6 +146,24 @@ class TestTokenLock(unittest.TestCase):
             autofix_file(str(source), scan_file(str(source)))
             self.assertEqual(source.read_bytes(), b'<div className="p-3.5" />\r\n')
 
+    def test_fix_with_json_emits_only_machine_readable_findings(self):
+        import json
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        script = os.path.abspath(__import__('tokenlock').__file__)
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'component.tsx'
+            source.write_text('<div className="p-[14px] mask-[14px]" />\n')
+            result = subprocess.run(
+                [sys.executable, script, '--path', str(source), '--fix', '--json'],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertIn('Fixed 1 token violation', result.stderr)
+            self.assertEqual(source.read_text(), '<div className="p-3.5 mask-[14px]" />\n')
+            self.assertEqual([item['offender'] for item in json.loads(result.stdout)], ['mask-[14px]'])
+
     def test_missing_target_does_not_pass(self):
         import subprocess
         script = os.path.abspath(__import__('tokenlock').__file__)

@@ -239,7 +239,10 @@ def main():
             fixed = autofix_file(fpath, viols)
             if fixed > 0:
                 total_fixed += fixed
-                print(color(f"🔧 Fixed {fixed} token violation(s) in {fpath}", Style.GREEN, enabled=use_color))
+                print(
+                    color(f"🔧 Fixed {fixed} token violation(s) in {fpath}", Style.GREEN, enabled=use_color),
+                    file=sys.stderr if args.json else sys.stdout,
+                )
 
         # Rescan after fixes
         all_violations = []
