@@ -73,6 +73,15 @@ class TestTokenLock(unittest.TestCase):
             self.assertEqual([v['offender'] for v in scan_file(str(source))],
                              ['#abcdef', '#112233'])
 
+    def test_fragment_urls_are_not_mistaken_for_colors(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'component.html'
+            source.write_text('<a href = "#abc">link</a>\n'
+                              '<div style="filter: url(#abcdef); color: #123456"></div>\n')
+            self.assertEqual([v['offender'] for v in scan_file(str(source))], ['#123456'])
+
     def test_autofix_replaces_arbitrary_brackets(self):
         import tempfile
         from tokenlock import autofix_file

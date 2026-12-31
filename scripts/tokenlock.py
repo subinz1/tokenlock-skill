@@ -37,7 +37,8 @@ ROUNDED_PREFIXES = {
 
 HEX_REGEX = re.compile(r'(?<![a-zA-Z0-9_-])#([A-Fa-f0-9]{8}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{3})\b')
 ARBITRARY_TAILWIND_REGEX = re.compile(r'\b([a-z0-9\-]+)-\[([^\]]+)\]')
-URL_FRAGMENT_ATTR_REGEX = re.compile(r'(?:href|id|xlink:href|aria-controls|for)=["\']#?[a-zA-Z0-9_-]+["\']')
+URL_FRAGMENT_ATTR_REGEX = re.compile(r'(?:href|id|xlink:href|aria-controls|for)\s*=\s*["\']#?[a-zA-Z0-9_-]+["\']')
+CSS_FRAGMENT_URL_REGEX = re.compile(r'''url\(\s*(["']?)\#[a-zA-Z0-9_-]+\1\s*\)''', re.IGNORECASE)
 CSS_CUSTOM_PROPERTY_REGEX = re.compile(r'(?:^|[;{])\s*--[\w-]+\s*:[^;{}]*')
 
 IGNORED_DIRS = {
@@ -100,6 +101,7 @@ def scan_file(file_path: str):
 
         # Check for hardcoded hex codes (ignore CSS variables and URL fragment attributes like href="#...")
         masked_line = URL_FRAGMENT_ATTR_REGEX.sub('', line)
+        masked_line = CSS_FRAGMENT_URL_REGEX.sub('', masked_line)
         if file_path.endswith(('.css', '.scss', '.sass', '.less')):
             masked_line = CSS_CUSTOM_PROPERTY_REGEX.sub('', masked_line)
         for match in HEX_REGEX.finditer(masked_line):
