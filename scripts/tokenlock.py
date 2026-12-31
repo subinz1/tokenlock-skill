@@ -38,6 +38,7 @@ ROUNDED_PREFIXES = {
 HEX_REGEX = re.compile(r'(?<![a-zA-Z0-9_-])#([A-Fa-f0-9]{8}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{3})\b')
 ARBITRARY_TAILWIND_REGEX = re.compile(r'\b([a-z0-9\-]+)-\[([^\]]+)\]')
 URL_FRAGMENT_ATTR_REGEX = re.compile(r'(?:href|id|xlink:href|aria-controls|for)=["\']#?[a-zA-Z0-9_-]+["\']')
+CSS_CUSTOM_PROPERTY_REGEX = re.compile(r'(?:^|[;{])\s*--[\w-]+\s*:[^;{}]*')
 
 IGNORED_DIRS = {
     'node_modules', '.git', 'dist', 'build', '.dart_tool',
@@ -98,19 +99,19 @@ def scan_file(file_path: str):
             })
 
         # Check for hardcoded hex codes (ignore CSS variables and URL fragment attributes like href="#...")
-        is_css_var = file_path.endswith(('.css', '.scss', '.less')) and (':root' in line or '--' in line)
-        if not is_css_var:
-            masked_line = URL_FRAGMENT_ATTR_REGEX.sub('', line)
-            for match in HEX_REGEX.finditer(masked_line):
-                hex_code = match.group(0)
-                violations.append({
-                    'file': file_path,
-                    'line': idx,
-                    'type': 'hardcoded_hex',
-                    'offender': hex_code,
-                    'suggestion': 'Use semantic theme color (e.g. text-foreground, bg-primary, var(--ink))',
-                    'replacement': None,
-                })
+        masked_line = URL_FRAGMENT_ATTR_REGEX.sub('', line)
+        if file_path.endswith(('.css', '.scss', '.sass', '.less')):
+            masked_line = CSS_CUSTOM_PROPERTY_REGEX.sub('', masked_line)
+        for match in HEX_REGEX.finditer(masked_line):
+            hex_code = match.group(0)
+            violations.append({
+                'file': file_path,
+                'line': idx,
+                'type': 'hardcoded_hex',
+                'offender': hex_code,
+                'suggestion': 'Use semantic theme color (e.g. text-foreground, bg-primary, var(--ink))',
+                'replacement': None,
+            })
 
     return violations
 

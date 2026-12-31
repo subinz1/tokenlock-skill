@@ -63,6 +63,16 @@ class TestTokenLock(unittest.TestCase):
             if os.path.exists(temp_path):
                 os.remove(temp_path)
 
+    def test_css_variables_do_not_hide_other_hardcoded_colors(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'styles.css'
+            source.write_text(':root { --brand: #123456; color: #abcdef; }\n'
+                              '.card { color: var(--brand); background: #112233; }\n')
+            self.assertEqual([v['offender'] for v in scan_file(str(source))],
+                             ['#abcdef', '#112233'])
+
     def test_autofix_replaces_arbitrary_brackets(self):
         import tempfile
         from tokenlock import autofix_file
