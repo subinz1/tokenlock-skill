@@ -57,7 +57,7 @@ def find_nearest_token(val_px: int, token_map: dict):
 
 def scan_file(file_path: str):
     violations = []
-    with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+    with open(file_path, 'r', encoding='utf-8') as f:
         lines = f.readlines()
 
     for idx, line in enumerate(lines, 1):
@@ -209,15 +209,19 @@ def main():
 
     all_violations = []
 
-    if os.path.isfile(target):
-        all_violations.extend(scan_file(target))
-    else:
-        for root, dirs, files in os.walk(target):
-            dirs[:] = [d for d in dirs if d not in IGNORED_DIRS]
-            for f in files:
-                if f.endswith(SUPPORTED_EXTENSIONS):
-                    file_path = os.path.join(root, f)
-                    all_violations.extend(scan_file(file_path))
+    try:
+        if os.path.isfile(target):
+            all_violations.extend(scan_file(target))
+        else:
+            for root, dirs, files in os.walk(target):
+                dirs[:] = [d for d in dirs if d not in IGNORED_DIRS]
+                for f in files:
+                    if f.endswith(SUPPORTED_EXTENSIONS):
+                        file_path = os.path.join(root, f)
+                        all_violations.extend(scan_file(file_path))
+    except (OSError, UnicodeError) as exc:
+        print(f'Error: cannot scan source: {exc}', file=sys.stderr)
+        sys.exit(2)
 
     # Auto-fix flow
     fixable = [v for v in all_violations if v.get('replacement')]

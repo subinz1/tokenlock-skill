@@ -191,5 +191,21 @@ class TestTokenLock(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('path does not exist', result.stderr)
 
+    def test_unreadable_source_stops_autofix_before_writing(self):
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        script = os.path.abspath(__import__('tokenlock').__file__)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            good = root / 'good.tsx'
+            good.write_text('<div className="p-[14px]" />\n')
+            (root / 'broken.tsx').write_bytes(b'\xff')
+            result = subprocess.run([sys.executable, script, directory, '--fix'],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn('cannot scan source', result.stderr)
+            self.assertEqual(good.read_text(), '<div className="p-[14px]" />\n')
+
 if __name__ == '__main__':
     unittest.main()
